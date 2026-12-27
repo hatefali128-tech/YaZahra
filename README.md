@@ -37,7 +37,7 @@
 
 ## 📞 ارتباط
 
-- **ایمیل:** hosein7hosein@gmail.com
+- **ایمیل:** alefsoft@protonmail.com
 - **وب‌سایت:** quran.1fe.ir
 - **گیت‌هاب:** [@hatefali128-tech](https://github.com/hatefali128-tech)
 
