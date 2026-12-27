@@ -11,6 +11,17 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -24,8 +35,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import ir.fena.quran.arshad.yazahra.allSurahs
-import ir.fena.quran.arshad.yazahra.data.AudioDownloader
 import ir.fena.quran.arshad.yazahra.data.DatabaseHelper
 import ir.fena.quran.arshad.yazahra.data.FontHelper
 import ir.fena.quran.arshad.yazahra.data.ReadingHistoryManager
@@ -47,37 +58,10 @@ private fun isInternetAvailable(context: Context): Boolean {
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
-/** دانلود با تلاش مجدد و مدیریت قطعی اینترنت */
-private suspend fun downloadAyahWithRetry(
-    context: Context,
-    qari: String,
-    surahId: Int,
-    ayahId: Int,
-    maxAttempts: Int = 3,
-    onNoInternet: (() -> Unit)? = null
-): Boolean {
-    val folder = File(context.filesDir, "audio/$qari/${surahId.toString().padStart(3, '0')}")
-    val fileName = "${surahId.toString().padStart(3, '0')}${ayahId.toString().padStart(3, '0')}.mp3"
-    val file = File(folder, fileName)
-    if (file.exists() && file.length() > 0) return true
-
-    var attempt = 0
-    while (attempt < maxAttempts) {
-        if (!isInternetAvailable(context)) {
-            onNoInternet?.invoke()
-            return false
-        }
-        val success = try {
-            AudioDownloader.downloadAyah(qari, surahId, ayahId, context)
-        } catch (e: Exception) {
-            false
-        }
-        if (success && file.exists() && file.length() > 0) return true
-
-        attempt++
-        if (attempt < maxAttempts) delay(800L * attempt)
-    }
-    return false
+/** "rgb(r,g,b)" ارسالی از تم */
+private fun cssColor(s: String): Color {
+    val n = Regex("\\d+").findAll(s).map { it.value.toInt() }.toList()
+    return Color(n[0], n[1], n[2])
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -134,8 +118,12 @@ fun QuranPageScreen(
 
     var currentAyahIndex by remember { mutableIntStateOf(0) }
 
-    // نگهداری Job پیش‌دانلود برای لغو در صورت شروع جدید
-    var prefetchJob by remember { mutableStateOf<Job?>(null) }
+    var playJob by remember { mutableStateOf<Job?>(null) }
+    val prefetcher = remember { AyahPrefetcher(context.filesDir, coroutineScope) }
+    // رنگ نوارها از تم فعال: زمینه، تأکید، روشن، متن
+    var barColors by remember {
+        mutableStateOf(listOf(Color(0xFF0E241D), Color(0xFFC9A227), Color(0xFFFFE08A), Color(0xFFF6ECD2)))
+    }
 
     // کپی فونت‌ها
     LaunchedEffect(Unit) {
@@ -210,6 +198,21 @@ fun QuranPageScreen(
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
 
+    fun stopAudio() {
+        playJob?.cancel()
+        mediaPlayer?.release()
+        mediaPlayer = null
+        isPlaying = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            mediaPlayer?.release()
+            mediaPlayer = null
+            prefetcher.close()
+        }
+    }
+
     val themeFilesLoaded = remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         themeFiles = withContext(Dispatchers.IO) { ThemeManager.getThemeList(context) }
@@ -277,106 +280,59 @@ fun QuranPageScreen(
     // پخش آیه
     fun playAyah(index: Int, includeBismillah: Boolean = true) {
         if (index < 0 || index >= allVerses.size) return
-        coroutineScope.launch {
+        stopAudio()
+        playJob = coroutineScope.launch {
             try {
-                if (isPlaying) {
-                    mediaPlayer?.stop()
-                    mediaPlayer?.release()
-                    mediaPlayer = null
-                    isPlaying = false
-                }
                 val ayah = allVerses[index]
                 val qari = selectedQari
+                val bismillah = includeBismillah && ayah.categoryId == 1 && ayah.parentId != 1 && ayah.parentId != 9
+                val s = if (bismillah) 1 else ayah.parentId
+                val a = if (bismillah) 1 else ayah.categoryId
 
-                // بسم‌الله
-                if (includeBismillah && ayah.categoryId == 1 && ayah.parentId != 1 && ayah.parentId != 9) {
-                    val downloaded = withContext(Dispatchers.IO) {
-                        downloadAyahWithRetry(
-                            context = context,
-                            qari = qari,
-                            surahId = 1,
-                            ayahId = 1,
-                            onNoInternet = { showError("اتصال اینترنت برقرار نیست. برای پخش آنلاین به اینترنت نیاز دارید.") }
-                        )
-                    }
-                    if (!downloaded) { showError("دانلود صوت بسم‌الله ناموفق بود"); return@launch }
-                    val folder = File(context.filesDir, "audio/$qari/001")
-                    val file = File(folder, "001001.mp3")
-                    val mp = MediaPlayer().apply {
-                        setDataSource(file.absolutePath)
-                        prepare()
-                        val params = playbackParams ?: PlaybackParams()
-                        params.speed = playbackSpeed
-                        playbackParams = params
-                        setOnCompletionListener {
-                            isPlaying = false; release(); mediaPlayer = null
-                            playAyah(index, includeBismillah = false)
-                        }
-                        start()
-                    }
-                    mediaPlayer = mp; isPlaying = true
+                // آیه جاری + ۱۰ آیه بعد
+                prefetcher.setPosition(qari, ayah.parentId, ayah.categoryId)
+                webView?.evaluateJavascript("highlightAyah(${ayah.parentId}, ${ayah.categoryId})", null)
+
+                if (!prefetcher.isReady(qari, s, a) && !isInternetAvailable(context)) {
+                    showError("اتصال اینترنت برقرار نیست. برای پخش آنلاین به اینترنت نیاز دارید.")
                     return@launch
                 }
+                val file = prefetcher.await(qari, s, a)
+                if (file == null) { showError("دانلود صوت ناموفق بود"); return@launch }
 
-                // دانلود آیه اصلی
-                val downloaded = withContext(Dispatchers.IO) {
-                    downloadAyahWithRetry(
-                        context = context,
-                        qari = qari,
-                        surahId = ayah.parentId,
-                        ayahId = ayah.categoryId,
-                        onNoInternet = { showError("اتصال اینترنت برقرار نیست. برای پخش آنلاین به اینترنت نیاز دارید.") }
-                    )
+                val mp = MediaPlayer()
+                try {
+                    mp.setDataSource(file.absolutePath)
+                    mp.prepare()
+                } catch (e: Exception) {
+                    mp.release()
+                    file.delete() // فایل خراب دوباره دانلود می‌شود
+                    throw e
                 }
-                if (!downloaded) { showError("دانلود صوت ناموفق بود"); return@launch }
-
-                // پیش‌دانلود ۳ آیه بعد
-                prefetchJob?.cancel()
-                prefetchJob = coroutineScope.launch(Dispatchers.IO) {
-                    for (i in 1..3) {
-                        val nextIndex = index + i
-                        if (nextIndex < allVerses.size) {
-                            val next = allVerses[nextIndex]
-                            val file = File(context.filesDir, "audio/$qari/${next.parentId.toString().padStart(3, '0')}/${next.parentId.toString().padStart(3, '0')}${next.categoryId.toString().padStart(3, '0')}.mp3")
-                            if (!file.exists() || file.length() == 0L) {
-                                downloadAyahWithRetry(context, qari, next.parentId, next.categoryId)
-                            }
-                        }
+                val params = mp.playbackParams
+                params.speed = playbackSpeed
+                mp.playbackParams = params
+                mp.setOnCompletionListener {
+                    isPlaying = false; it.release(); mediaPlayer = null
+                    if (bismillah) {
+                        playAyah(index, includeBismillah = false)
+                    } else if (repeatRemaining > 0) {
+                        repeatRemaining--
+                        playAyah(index, includeBismillah = true)
+                    } else if (index + 1 < allVerses.size) {
+                        currentAyahIndex = index + 1
+                        repeatRemaining = repeatCount
+                        playAyah(currentAyahIndex, includeBismillah = true)
+                    } else {
+                        currentPage = if (currentPage < totalPages) currentPage + 1 else 1
+                        currentAyahIndex = 0
+                        pendingAutoPlay = true
                     }
                 }
-
-                val folder = File(context.filesDir, "audio/$qari/${ayah.parentId.toString().padStart(3, '0')}")
-                val fileName = "${ayah.parentId.toString().padStart(3, '0')}${ayah.categoryId.toString().padStart(3, '0')}.mp3"
-                val file = File(folder, fileName)
-
-                val mp = MediaPlayer().apply {
-                    setDataSource(file.absolutePath)
-                    prepare()
-                    val params = playbackParams ?: PlaybackParams()
-                    params.speed = playbackSpeed
-                    playbackParams = params
-                    setOnCompletionListener {
-                        isPlaying = false; release(); mediaPlayer = null
-                        if (repeatRemaining > 0) {
-                            repeatRemaining--
-                            playAyah(index, includeBismillah = true)
-                        } else {
-                            if (index + 1 < allVerses.size) {
-                                currentAyahIndex = index + 1
-                                repeatRemaining = repeatCount
-                                playAyah(currentAyahIndex, includeBismillah = true)
-                            } else {
-                                val nextPage = if (currentPage < totalPages) currentPage + 1 else 1
-                                currentPage = nextPage
-                                currentAyahIndex = 0
-                                pendingAutoPlay = true
-                            }
-                        }
-                    }
-                    start()
-                }
+                mp.start()
                 mediaPlayer = mp; isPlaying = true
-                webView?.evaluateJavascript("highlightAyah(${ayah.parentId}, ${ayah.categoryId})", null)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) { showError("پخش خطا: ${e.message}") }
         }
     }
@@ -434,15 +390,28 @@ fun QuranPageScreen(
     }
 
     fun exitScreen() {
-        if (isPlaying) {
-            mediaPlayer?.stop(); mediaPlayer?.release(); mediaPlayer = null; isPlaying = false
-        }
+        stopAudio()
         addHistoryEntry()
         onBack()
     }
 
     BackHandler { exitScreen() }
 
+    val (solid, accent, bright, ink) = barColors
+    val base = if (solid.luminance() > 0.5f) lightColorScheme() else darkColorScheme()
+    val playerScheme = base.copy(
+        primary = bright, secondary = accent, onPrimary = solid, background = solid,
+        surface = solid, onSurface = ink, onSurfaceVariant = ink, surfaceContainer = solid
+    )
+    val rim = BorderStroke(1.2.dp, Brush.linearGradient(listOf(accent, bright, accent.copy(alpha = 0.25f), accent)))
+    val pulse by rememberInfiniteTransition(label = "play").animateFloat(
+        initialValue = 1f,
+        targetValue = if (isPlaying) 1.09f else 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "pulse"
+    )
+
+    MaterialTheme(colorScheme = playerScheme) {
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, modifier = Modifier.fillMaxSize()) { padding ->
         if (isLoading || !fontsReady) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
@@ -464,17 +433,23 @@ fun QuranPageScreen(
                     }
                 }
         ) {
-            Column(Modifier.fillMaxSize()) {
+            // نوار بالا (شناور روی متن)
                 AnimatedVisibility(
                     visible = barsVisible,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically()
+                    modifier = Modifier.align(Alignment.TopCenter).zIndex(1f),
+                    enter = fadeIn() + slideInVertically { -it },
+                    exit = fadeOut() + slideOutVertically { -it }
                 ) {
                     Surface(
-                        shadowElevation = 4.dp,
+                        shape = RoundedCornerShape(26.dp),
+                        color = solid.copy(alpha = 0.95f),
+                        contentColor = ink,
+                        border = rim,
+                        shadowElevation = 14.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { exitScreen() }) {
@@ -518,6 +493,7 @@ fun QuranPageScreen(
                     factory = { ctx ->
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
                             settings.allowFileAccess = true
                             webViewClient = object : WebViewClient() {
                                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -545,16 +521,19 @@ fun QuranPageScreen(
                             }
                             addJavascriptInterface(object {
                                 @JavascriptInterface fun showTafsir(tafsirText: String) {
-                                    if (isPlaying) {
-                                        mediaPlayer?.stop(); mediaPlayer?.release(); mediaPlayer = null; isPlaying = false
-                                    }
+                                    coroutineScope.launch { stopAudio() }
+                                }
+                                @JavascriptInterface fun onTheme(solid: String, accent: String, bright: String, text: String) {
+                                    coroutineScope.launch { barColors = listOf(solid, accent, bright, text).map { cssColor(it) } }
                                 }
                                 @JavascriptInterface fun playFromAyah(surahId: Int, categoryId: Int) {
                                     val idx = allVerses.indexOfFirst { it.parentId == surahId && it.categoryId == categoryId }
                                     if (idx != -1) {
-                                        currentAyahIndex = idx
-                                        repeatRemaining = repeatCount
-                                        playAyah(idx, includeBismillah = true)
+                                        coroutineScope.launch {
+                                            currentAyahIndex = idx
+                                            repeatRemaining = repeatCount
+                                            playAyah(idx, includeBismillah = true)
+                                        }
                                     }
                                 }
                                 @JavascriptInterface fun toggleFavorite(surahId: Int, categoryId: Int) {
@@ -567,31 +546,57 @@ fun QuranPageScreen(
                             loadDataWithBaseURL("file://${ctx.filesDir}/", currentHtml, "text/html", "UTF-8", null)
                         }
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 )
 
                 AnimatedVisibility(
                     visible = barsVisible,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically()
+                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f),
+                    enter = fadeIn() + slideInVertically { it },
+                    exit = fadeOut() + slideOutVertically { it }
                 ) {
                     Surface(
-                        shadowElevation = 8.dp,
-                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(32.dp),
+                        color = solid.copy(alpha = 0.95f),
+                        contentColor = ink,
+                        border = rim,
+                        shadowElevation = 18.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
-                        Column(Modifier.padding(vertical = 6.dp)) {
+                        Column(Modifier.padding(vertical = 10.dp)) {
+                            // پیشرفت آیات صفحه
+                            Box(
+                                Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(4.dp)
+                                    .clip(CircleShape).background(accent.copy(alpha = 0.2f))
+                            ) {
+                                Box(
+                                    Modifier.fillMaxHeight()
+                                        .fillMaxWidth(if (allVerses.isEmpty()) 0f else ((currentAyahIndex + 1f) / allVerses.size).coerceIn(0f, 1f))
+                                        .background(Brush.horizontalGradient(listOf(accent, bright)))
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 IconButton(onClick = {
                                     if (currentAyahIndex > 0) { currentAyahIndex--; repeatRemaining = repeatCount; playAyah(currentAyahIndex, includeBismillah = true) }
                                 }) { Text("\uF049", fontFamily = FontAwesome, fontSize = 28.sp) }
-                                IconButton(onClick = {
-                                    if (isPlaying) { mediaPlayer?.pause(); isPlaying = false }
-                                    else if (mediaPlayer != null) { mediaPlayer?.start(); isPlaying = true }
-                                    else { repeatRemaining = repeatCount; playAyah(currentAyahIndex, includeBismillah = true) }
-                                }) { Text(if (isPlaying) "\uF04C" else "\uF04B", fontFamily = FontAwesome, fontSize = 36.sp) }
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(68.dp)
+                                        .scale(pulse)
+                                        .shadow(16.dp, CircleShape, ambientColor = accent, spotColor = accent)
+                                        .clip(CircleShape)
+                                        .background(Brush.linearGradient(listOf(bright, accent)))
+                                        .clickable {
+                                            if (isPlaying) { mediaPlayer?.pause(); isPlaying = false }
+                                            else if (mediaPlayer != null) { mediaPlayer?.start(); isPlaying = true }
+                                            else { repeatRemaining = repeatCount; playAyah(currentAyahIndex, includeBismillah = true) }
+                                        }
+                                ) { Text(if (isPlaying) "\uF04C" else "\uF04B", fontFamily = FontAwesome, fontSize = 28.sp, color = solid) }
                                 IconButton(onClick = {
                                     if (currentAyahIndex < allVerses.size - 1) { currentAyahIndex++; repeatRemaining = repeatCount; playAyah(currentAyahIndex, includeBismillah = true) }
                                 }) { Text("\uF050", fontFamily = FontAwesome, fontSize = 28.sp) }
@@ -670,7 +675,7 @@ fun QuranPageScreen(
                         }
                     }
                 }
-            }
         }
+    }
     }
 }

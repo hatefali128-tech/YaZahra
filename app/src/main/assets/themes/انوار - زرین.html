@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+@font-face{font-family:'NoorZar';src:url('file:///data/data/ir.fena.quran.arshad.yazahra/files/fonts/noorzar.ttf')}
+@font-face{font-family:'NoorLotus';src:url('file:///data/data/ir.fena.quran.arshad.yazahra/files/fonts/noorlotus.ttf')}
+@font-face{font-family:'Scheherazade';src:url('file:///data/data/ir.fena.quran.arshad.yazahra/files/fonts/scheherazade.ttf')}
+@font-face{font-family:'Amiri';src:url('file:///data/data/ir.fena.quran.arshad.yazahra/files/fonts/amiri.ttf')}
+@font-face{font-family:'Taha';src:url('file:///data/data/ir.fena.quran.arshad.yazahra/files/fonts/taha.ttf')}
+@font-face{font-family:'FontAwesome';src:url('file:///data/data/ir.fena.quran.arshad.yazahra/files/fonts/fontawesome.ttf')}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{color:var(--text);text-align:center;padding:14px 12px 90px;font-family:'NoorZar',serif;min-height:100vh}
+#sky{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:-1;pointer-events:none}
+.banner{position:relative;margin:10px 6px 34px;padding:22px 46px 18px;font-size:25px;color:var(--bright);
+ border-radius:60px 60px 22px 22px/48px 48px 22px 22px;background:linear-gradient(180deg,var(--card2),var(--card));
+ border:1px solid var(--accent);box-shadow:0 0 0 4px var(--bg),0 0 0 5px var(--accent),0 12px 34px var(--shadow)}
+.banner small{display:block;margin-top:6px;font:12px 'NoorLotus',serif;color:var(--muted)}
+.banner i{position:absolute;top:50%;width:28px;height:28px;margin-top:-14px;background:var(--accent);clip-path:var(--medal);animation:turn 18s linear infinite}
+.banner i:first-child{right:12px}.banner i:last-child{left:12px}
+.ayah{position:relative;margin:0 0 30px;padding:40px 18px 14px;line-height:2.4;background:var(--card);
+ border:2px solid transparent;border-radius:24px;box-shadow:0 10px 28px var(--shadow);transition:transform .45s cubic-bezier(.2,1.4,.4,1),box-shadow .45s}
+.ayah::before,.ayah::after{content:'';position:absolute;pointer-events:none}
+/* معماری قاب‌ها */
+[data-f=glass] .ayah{backdrop-filter:blur(9px);border-color:var(--line);border-radius:28px 8px}
+[data-f=mihrab] .ayah{border-color:var(--line);border-radius:50% 50% 18px 18px/90px 90px 18px 18px;padding-top:56px}
+[data-f=mihrab] .ayah::before{inset:6px;border:1px solid var(--line);border-radius:50% 50% 13px 13px/84px 84px 13px 13px}
+[data-f=manuscript] .ayah{border:3px double var(--accent);border-radius:6px}
+[data-f=manuscript] .ayah::before{inset:6px;border:1px solid var(--line);
+ background:radial-gradient(circle,var(--accent) 3px,transparent 4px) -5px -5px/calc(100% + 0px) calc(100% + 0px)}
+[data-f=corners] .ayah{border-radius:4px}
+[data-f=corners] .ayah::before{inset:-3px;--c:linear-gradient(var(--accent),var(--accent));
+ background:var(--c) 0 0/34px 3px,var(--c) 0 0/3px 34px,var(--c) 100% 0/34px 3px,var(--c) 100% 0/3px 34px,var(--c) 0 100%/34px 3px,var(--c) 0 100%/3px 34px,var(--c) 100% 100%/34px 3px,var(--c) 100% 100%/3px 34px;background-repeat:no-repeat}
+[data-f=scroll] .ayah{border-radius:8px;margin-inline:10px}
+[data-f=scroll] .ayah::before,[data-f=scroll] .ayah::after{top:-6px;bottom:-6px;width:11px;border-radius:8px;background:linear-gradient(90deg,var(--accent),var(--bright),var(--accent))}
+[data-f=scroll] .ayah::before{right:-10px}[data-f=scroll] .ayah::after{left:-10px}
+[data-f=leaf] .ayah{border-color:var(--line);border-radius:56px 6px 56px 6px}
+[data-f=leaf] .ayah::before{inset:6px;border:1px dashed var(--line);border-radius:48px 3px}
+[data-f=relief] .ayah{border-radius:34px;box-shadow:10px 10px 24px var(--shadow),-6px -6px 18px var(--hi),inset 0 1px 0 var(--hi)}
+[data-f=ribbon] .ayah{border-radius:0;border-width:2px 0;border-color:var(--accent);background:linear-gradient(90deg,transparent,var(--card) 12%,var(--card) 88%,transparent);box-shadow:none}
+/* نشان شماره آیه */
+.badge{position:absolute;z-index:2;top:-22px;left:50%;width:50px;height:50px;margin-left:-25px;display:flex;align-items:center;justify-content:center}
+.badge::before,.badge::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--bright),var(--accent));clip-path:var(--medal)}
+.badge::after{inset:9px;background:var(--solid);clip-path:circle(50%)}
+.badge b{position:relative;z-index:1;font:bold 13px/1 'NoorLotus',serif;color:var(--bright)}
+/* آیه در حال تلاوت */
+.ayah.active{font-weight:bold;color:var(--bright);transform:scale(1.02)}
+.active .badge::before{animation:turn 9s linear infinite}
+[data-a=halo] .ayah.active{border-color:transparent;background:linear-gradient(var(--solid),var(--solid)) padding-box,conic-gradient(from var(--ang),var(--accent),var(--bright),transparent 40%,var(--accent) 60%,var(--bright),var(--accent)) border-box;animation:spin 4s linear infinite;box-shadow:0 0 36px -4px var(--accent)}
+[data-a=breath] .ayah.active{border-color:var(--accent);animation:breath 2.8s ease-in-out infinite}
+[data-a=sweep] .ayah.active{border-color:var(--accent);background:linear-gradient(105deg,transparent 35%,var(--glow) 50%,transparent 65%) 0 0/250% 100%,var(--solid);animation:sweep 3.2s linear infinite;box-shadow:0 0 30px -6px var(--accent)}
+[data-a=lantern] .ayah.active{border-color:var(--accent);background:radial-gradient(ellipse at 50% 0,var(--glow),transparent 70%),var(--solid);box-shadow:0 -10px 46px -10px var(--bright),0 14px 30px var(--shadow);text-shadow:0 0 14px var(--glow)}
+[data-a=orbit] .ayah.active{border-color:var(--accent);box-shadow:0 0 26px -6px var(--accent)}
+[data-a=orbit] .active .spark{display:block}
+.spark{display:none;position:absolute;z-index:3;width:9px;height:9px;border-radius:50%;background:var(--bright);box-shadow:0 0 12px 4px var(--accent);animation:orbit 6s linear infinite}
+.eq{display:none;position:absolute;top:16px;right:22px;height:15px;gap:2px;align-items:flex-end;z-index:2}
+.eq s{width:3px;height:100%;background:var(--bright);border-radius:2px;transform-origin:bottom;animation:eq .9s ease-in-out infinite}
+.eq s:nth-child(2){animation-delay:-.5s}.eq s:nth-child(3){animation-delay:-.2s}.eq s:nth-child(4){animation-delay:-.7s}
+.active .eq{display:flex}
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes spin{to{--ang:360deg}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes breath{50%{box-shadow:0 0 48px 2px var(--accent)}}
+@keyframes sweep{from{background-position:180% 0,0 0}to{background-position:-80% 0,0 0}}
+@keyframes orbit{0%,100%{top:-5px;left:0}25%{top:-5px;left:calc(100% - 9px)}50%{top:calc(100% - 5px);left:calc(100% - 9px)}75%{top:calc(100% - 5px);left:0}}
+@keyframes eq{50%{transform:scaleY(.25)}}
+.translation{margin-top:12px;padding-top:10px;line-height:2;color:var(--muted);font-weight:normal;border-top:1px solid;border-image:linear-gradient(90deg,transparent,var(--accent),transparent) 1;text-shadow:none}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-weight:normal;text-shadow:none}
+.ayah-num{font-family:'NoorLotus',serif;color:var(--muted);line-height:1.6}
+.favorite-heart{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);color:var(--muted);cursor:pointer;position:relative;z-index:2}
+.favorite-heart svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .35s cubic-bezier(.2,2,.4,1)}
+.favorite-heart.liked{color:#ef476f}.favorite-heart.liked svg{fill:currentColor;transform:scale(1.25)}
+.tafsir-toggle{display:inline-block;padding:8px 34px;border-radius:999px;border:1px solid var(--accent);background:var(--solid);color:var(--bright);font:14px 'NoorLotus',serif;cursor:pointer}
+.tafsir-content{display:none;margin-top:12px;padding:18px;border-radius:18px;background:var(--solid);border-right:3px solid var(--accent);text-align:justify;line-height:2.05}
+.group-separator{height:26px;margin:20px 34px;position:relative;background:linear-gradient(90deg,transparent,var(--accent),transparent) center/100% 1px no-repeat}
+.group-separator::after{content:'';position:absolute;left:50%;top:0;width:26px;height:26px;margin-left:-13px;background:var(--accent);clip-path:var(--medal)}
+#fab{position:fixed;left:14px;top:46%;width:48px;height:48px;border-radius:50%;border:1px solid var(--accent);background:var(--solid);color:var(--bright);font-size:22px;z-index:8;box-shadow:0 6px 18px var(--shadow)}
+#gal{position:fixed;inset:0;z-index:9;overflow:auto;background:var(--bg);padding:14px;display:none;font-family:'NoorLotus',serif}
+#gal h3{margin:16px 0 8px;color:var(--bright);font-size:15px}
+#gal .row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#gal button{font:12px 'NoorLotus',serif;padding:16px 4px;border-radius:14px;border:2px solid;cursor:pointer}
+#gal .top{display:flex;gap:8px;justify-content:center}#gal .top button{padding:8px 22px;background:var(--solid);color:var(--text);border-color:var(--accent)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="quran-container"></div>
+<script>window.YZ_DEFAULT=77;</script>
+<script>
+(function(){
+var TAU=Math.PI*2, PHI=(1+Math.sqrt(5))/2;
+var SCENES=[['g8','گره هشت'],['g6','گره شش'],['galaxy','کهکشان'],['aurora','شفق'],['mihrab','قندیل محراب'],['rosette','شمسه'],['fireflies','شبتاب'],['ocean','دریا و ماه'],['desert','کویر'],['noor','انوار'],['phyllo','طلایی'],['blossom','شکوفه'],['marble','ابر و باد'],['net','صور فلکی']];
+var MOODS=[['فیروزه',184,0],['زمرد',148,0],['لاجورد',224,0],['ارغوان',282,0],['عقیق',8,0],['زرین',42,0],['مروارید',210,1],['کاغذ کهن',34,1]];
+var FRAMES=['glass','mihrab','manuscript','corners','scroll','leaf','relief','ribbon'];
+var ACTIVE=['halo','breath','sweep','lantern','orbit'];
+function star(n,r){var p=[];for(var i=0;i<n*2;i++){var a=i*Math.PI/n-Math.PI/2,k=i%2?r:50;p.push((50+k*Math.cos(a)).toFixed(1)+'% '+(50+k*Math.sin(a)).toFixed(1)+'%');}return 'polygon('+p.join(',')+')';}
+var MEDALS=[star(8,38),star(12,42),star(6,50*.866),star(16,44),star(4,30),star(10,39),star(5,44)];
+function rgb(h,s,l){s/=100;l/=100;var a=s*Math.min(l,1-l);return [0,8,4].map(function(n){var k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))));});}
+function css(c,a){return a===undefined?'rgb('+c+')':'rgba('+c+','+a+')';}
+function lum(c){var v=c.map(function(x){x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);});return .2126*v[0]+.7152*v[1]+.0722*v[2];}
+function ratio(a,b){var x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+/* تضمین خوانایی طبق WCAG: روشنایی تا رسیدن به نسبت کنتراست اصلاح می‌شود */
+function readable(h,s,l,bg,min,light){var c=rgb(h,s,l);while(ratio(c,bg)<min&&l>2&&l<98){l+=light?-2:2;c=rgb(h,s,l);}return c;}
+function theme(i){
+  var sc=Math.floor(i/8),m=i%8,M=MOODS[m],h=(M[1]+[0,8,-8,14,-14,5,-5][sc%7]+360)%360,L=M[2];
+  var bg=rgb(h,L?38:52,L?94:5),card=rgb(h,L?45:38,L?98:11),warm=(h>25&&h<70)?h+125:45;
+  var ah=(sc%3==0)?warm:h;
+  return {i:i,scene:SCENES[sc][0],name:SCENES[sc][1]+' · '+M[0],frame:FRAMES[(m+sc*3)%8],act:ACTIVE[(m*2+sc)%5],medal:MEDALS[(sc+m*3)%7],light:L,h:h,
+    bg:bg,card:card,card2:rgb(h,L?40:45,L?90:16),accent:readable(ah,L?62:68,L?40:58,card,3.2,L),bright:readable(ah,L?78:90,L?28:76,card,L?6:8,L),
+    text:readable(h,L?30:35,L?16:92,card,10,L),muted:readable(h,L?18:22,L?38:68,card,4.6,L)};
+}
+var sky,x,W,H,T,dots=[],cache,raf,prev=0;
+function rnd(s){return function(){s=(s*16807)%2147483647;return (s-1)/2147483646;};}
+function line(pts){x.beginPath();pts.forEach(function(p,i){i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]);});x.stroke();}
+function disc(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,Math.max(.1,r),0,TAU);x.fill();}
+function glow(a,b,r,c,al){var g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,css(c,al));g.addColorStop(1,css(c,0));x.fillStyle=g;x.fillRect(a-r,b-r,r*2,r*2);}
+/* روش هنکین (چندضلعی‌های در تماس) برای گره‌چینی اصیل */
+function hankin(cx,cy,R,n,rot,th){
+  var v=[],i;for(i=0;i<n;i++)v.push([cx+R*Math.cos(rot+i*TAU/n),cy+R*Math.sin(rot+i*TAU/n)]);
+  var beta=Math.PI/2-Math.PI/n;
+  for(i=0;i<n;i++){var a=v[i],b=v[(i+1)%n],c=v[(i+2)%n],m1=[(a[0]+b[0])/2,(a[1]+b[1])/2],m2=[(b[0]+c[0])/2,(b[1]+c[1])/2];
+    var half=Math.hypot(b[0]-a[0],b[1]-a[1])/2,d=half*Math.sin(th)/Math.sin(th+beta),dx=cx-b[0],dy=cy-b[1],l=Math.hypot(dx,dy);
+    line([m1,[b[0]+dx/l*d,b[1]+dy/l*d],m2]);}
+}
+var STILL={
+ g8:function(){var s=92,e=s/(1+Math.SQRT2),R=e/(2*Math.sin(Math.PI/8));for(var i=0;i<=W/s+1;i++)for(var j=0;j<=H/s+1;j++){hankin(i*s,j*s,R,8,Math.PI/8,Math.PI*.375);hankin(i*s+s/2,j*s+s/2,e/Math.SQRT2,4,0,Math.PI*.375);}},
+ g6:function(){var R=44,w=R*Math.sqrt(3);for(var r=0;r<=H/(R*1.5)+1;r++)for(var c=0;c<=W/w+1;c++)hankin(c*w+(r%2?w/2:0),r*R*1.5,R,6,Math.PI/6,Math.PI/3);},
+ marble:function(){var r=rnd(T.i+7);x.lineWidth=1.4;for(var k=0;k<46;k++){var y=k*H/42-20,a=8+r()*26,f=.006+r()*.012,p=r()*TAU;x.strokeStyle=css(k%3?T.accent:T.bright,.07+r()*.13);var pts=[];for(var u=-10;u<=W+10;u+=6)pts.push([u,y+a*Math.sin(u*f+p)+a*.6*Math.sin(u*f*2.7+k*.4)+14*Math.sin(Math.hypot(u-W*.7,y-H*.3)*.03)]);line(pts);}},
+ phyllo:function(){for(var n=1;n<620;n++){var a=n*TAU/(PHI*PHI),r=13*Math.sqrt(n);disc(W/2+r*Math.cos(a),H*.42+r*Math.sin(a),1+n%13/5,css(n%8?T.accent:T.bright,.34));}}
+};
+var LIVE={
+ g8:function(t){glow(W/2+W*.45*Math.sin(t*.23),H/2+H*.4*Math.cos(t*.17),W*.6,T.bright,.13);},
+ g6:function(t){glow(W/2,H*.5+H*.5*Math.sin(t*.2),W*.8,T.accent,.14);},
+ marble:function(t){glow(W*(.5+.4*Math.sin(t*.15)),H*.3,W*.7,T.bright,.08);},
+ phyllo:function(t){for(var n=1;n<22;n++){var k=(n*29+Math.floor(t*14))%600+1,a=k*TAU/(PHI*PHI),r=13*Math.sqrt(k);disc(W/2+r*Math.cos(a),H*.42+r*Math.sin(a),2.6,css(T.bright,n/24));}},
+ galaxy:function(t){glow(W*.7,H*.25,W*.7,T.accent,.17);glow(W*.2,H*.75,W*.6,T.bright,.09);dots.forEach(function(d){disc(d.x*W,d.y*H,d.r*1.3,css(T.bright,.25+.65*Math.abs(Math.sin(t*d.s+d.p))));});
+   var q=(t%7)/1.1;if(q<1){x.strokeStyle=css(T.bright,1-q);x.lineWidth=2;line([[W*(1-q),H*(.1+q*.3)],[W*(1-q)+60,H*(.1+q*.3)-22]]);}},
+ aurora:function(t){for(var k=0;k<4;k++){var g=x.createLinearGradient(0,H*(.05+k*.11),0,H*(.45+k*.12)),c=k%2?T.bright:T.accent;g.addColorStop(0,css(c,0));g.addColorStop(.45,css(c,.2));g.addColorStop(1,css(c,0));x.fillStyle=g;x.beginPath();x.moveTo(0,H);for(var u=0;u<=W+12;u+=12)x.lineTo(u,H*(.1+k*.12)+38*Math.sin(u*.011+t*.5+k*2)+18*Math.sin(u*.027-t*.8));x.lineTo(W,H);x.fill();}},
+ mihrab:function(t){x.strokeStyle=css(T.accent,.3);x.lineWidth=1.5;for(var k=0;k<4;k++){var m=14+k*13;x.beginPath();x.moveTo(m,H);x.lineTo(m,H*.3);x.quadraticCurveTo(m,H*.1+k*14,W/2,24+k*20);x.quadraticCurveTo(W-m,H*.1+k*14,W-m,H*.3);x.lineTo(W-m,H);x.stroke();}
+   [.14,.5,.86].forEach(function(p,i){var len=i==1?64:120,a=.09*Math.sin(t*1.1+i*2),a0=W*p+len*Math.sin(a),b0=len*Math.cos(a);x.strokeStyle=css(T.accent,.6);line([[W*p,0],[a0,b0]]);glow(a0,b0+10,58,T.bright,.3+.05*Math.sin(t*7+i));x.fillStyle=css(T.accent,.9);x.beginPath();x.moveTo(a0,b0);x.quadraticCurveTo(a0+15,b0+12,a0,b0+26);x.quadraticCurveTo(a0-15,b0+12,a0,b0);x.fill();});},
+ rosette:function(t){var R=Math.min(W,H)*.62;x.save();x.translate(W/2,H*.42);x.lineWidth=1;[[8,3,1],[12,5,-1],[16,7,1]].forEach(function(q,k){x.save();x.rotate(t*.04*q[2]);x.strokeStyle=css(k==1?T.bright:T.accent,.24);var n=q[0],r=R*(1-k*.25);for(var i=0;i<n;i++){var a=i*TAU/n,b=(i+q[1])*TAU/n;line([[r*Math.cos(a),r*Math.sin(a)],[r*Math.cos(b),r*Math.sin(b)]]);x.beginPath();x.arc(r*.6*Math.cos(a),r*.6*Math.sin(a),r*.4,0,TAU);x.stroke();}x.restore();});x.restore();},
+ fireflies:function(t){dots.slice(0,46).forEach(function(d){var a=d.x*W+34*Math.sin(t*d.s*.5+d.p),b=d.y*H+28*Math.cos(t*d.s*.4+d.p*2),o=.5+.5*Math.sin(t*d.s*2+d.p);glow(a,b,13,T.bright,.45*o);disc(a,b,1.5,css(T.bright,o));});},
+ ocean:function(t){var mx=W*.78,my=H*.12;glow(mx,my,110,T.bright,.3);disc(mx,my,24,css(T.bright,.85));for(var k=0;k<5;k++){x.fillStyle=css(k%2?T.accent:T.bright,.09);x.beginPath();x.moveTo(0,H);for(var u=0;u<=W+10;u+=10)x.lineTo(u,H*(.68+k*.065)+13*Math.sin(u*.018+t*(.7+k*.17)+k)+6*Math.sin(u*.047-t));x.lineTo(W,H);x.fill();}},
+ desert:function(t){dots.forEach(function(d){disc(d.x*W,d.y*H*.55,d.r*.8,css(T.bright,.2+.5*Math.abs(Math.sin(t*d.s+d.p))));});var mx=W*.2,my=H*.13;glow(mx,my,90,T.bright,.22);disc(mx,my,26,css(T.bright,.9));disc(mx+11,my-7,23,css(T.bg));for(var k=0;k<3;k++){x.fillStyle=css(T.accent,.12+k*.07);x.beginPath();x.moveTo(0,H);for(var u=0;u<=W+8;u+=8)x.lineTo(u,H*(.74+k*.08)+34*Math.sin(u*.008+k*2.4)+10*Math.sin(u*.021+k));x.lineTo(W,H);x.fill();}},
+ noor:function(t){for(var i=0;i<9;i++){var a=Math.PI/2+(i-4)*.19+.06*Math.sin(t*.4+i),g=x.createLinearGradient(W/2,-30,W/2+Math.cos(a)*H,Math.sin(a)*H);g.addColorStop(0,css(T.bright,.2));g.addColorStop(1,css(T.bright,0));x.fillStyle=g;x.beginPath();x.moveTo(W/2,-30);x.lineTo(W/2+Math.cos(a-.045)*H*1.3,Math.sin(a-.045)*H*1.3);x.lineTo(W/2+Math.cos(a+.045)*H*1.3,Math.sin(a+.045)*H*1.3);x.fill();}
+   dots.forEach(function(d){disc(d.x*W+8*Math.sin(t*d.s+d.p),((d.y-t*.012*d.s)%1+1)%1*H,d.r,css(T.bright,.45));});},
+ blossom:function(t){dots.slice(0,34).forEach(function(d){var a=d.x*W+30*Math.sin(t*d.s*.6+d.p),b=((d.y+t*.028*d.s)%1)*(H+30)-15;x.save();x.translate(a,b);x.rotate(t*d.s+d.p);x.fillStyle=css(d.r>1.1?T.accent:T.bright,.5);for(var k=0;k<5;k++){x.rotate(TAU/5);x.beginPath();x.ellipse(0,-5*d.r,2.6*d.r,5*d.r,0,0,TAU);x.fill();}x.restore();});},
+ net:function(t){var p=dots.slice(0,52).map(function(d){return [d.x*W+22*Math.sin(t*d.s*.3+d.p),d.y*H+22*Math.cos(t*d.s*.3+d.p)];});x.lineWidth=.8;p.forEach(function(a,i){for(var j=i+1;j<p.length;j++){var l=Math.hypot(a[0]-p[j][0],a[1]-p[j][1]);if(l<95){x.strokeStyle=css(T.accent,.55*(1-l/95));line([a,p[j]]);}}disc(a[0],a[1],2,css(T.bright,.8));});}
+};
+function size(){var d=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;sky.width=W*d;sky.height=H*d;x.setTransform(d,0,0,d,0,0);bake();}
+function bake(){cache=document.createElement('canvas');cache.width=sky.width;cache.height=sky.height;var keep=x;x=cache.getContext('2d');x.setTransform(keep.getTransform());
+  x.fillStyle=css(T.bg);x.fillRect(0,0,W,H);glow(W/2,0,H*.7,T.card2,.95);if(STILL[T.scene]){x.lineWidth=1;x.strokeStyle=css(T.accent,.26);STILL[T.scene]();}x=keep;}
+function frame(ms){raf=requestAnimationFrame(frame);if(ms-prev<40||document.hidden)return;prev=ms;paint(ms/1000);}
+function paint(t){x.save();x.setTransform(1,0,0,1,0,0);x.drawImage(cache,0,0);x.restore();x.save();x.lineWidth=1;LIVE[T.scene](t);x.restore();}
+function apply(i,save){
+  T=theme(i);var s=document.documentElement.style,b=document.body,L=T.light;
+  var v={bg:css(T.bg),card:css(T.card,.84),solid:css(T.card),card2:css(T.card2),accent:css(T.accent),bright:css(T.bright),text:css(T.text),muted:css(T.muted),line:css(T.accent,.45),glow:css(T.bright,.2),shadow:'rgba(0,0,0,'+(L?.12:.45)+')',hi:L?'rgba(255,255,255,.9)':'rgba(255,255,255,.06)',medal:T.medal};
+  for(var k in v)s.setProperty('--'+k,v[k]);
+  b.dataset.f=T.frame;b.dataset.a=T.act;
+  bake();paint(2);
+  try{Android.onTheme(v.solid,v.accent,v.bright,v.text);}catch(e){}
+  if(save){try{localStorage.setItem('yz_theme'+(window.YZ_DEFAULT||0),i);}catch(e){}}
+}
+function gallery(){
+  var g=document.getElementById('gal');
+  if(!g.firstChild){var top=el('div','top'),r=el('button','','تم تصادفی'),c=el('button','','بستن');
+    r.onclick=function(){apply(Math.floor(Math.random()*112),true);g.style.display='none';};c.onclick=function(){g.style.display='none';};top.appendChild(r);top.appendChild(c);g.appendChild(top);
+    SCENES.forEach(function(S,s){g.appendChild(el('h3','',S[1]));var row=el('div','row');MOODS.forEach(function(M,m){var i=s*8+m,t=theme(i),k=el('button','',M[0]);k.style.background=css(t.card);k.style.color=css(t.bright);k.style.borderColor=css(t.accent);k.onclick=function(){apply(i,true);g.style.display='none';};row.appendChild(k);});g.appendChild(row);});}
+  g.style.display='block';
+}
+window.YZ={apply:apply,theme:theme,ratio:ratio,count:SCENES.length*MOODS.length,open:gallery};
+function boot(){
+  sky=document.createElement('canvas');sky.id='sky';x=sky.getContext('2d');document.body.appendChild(sky);
+  var r=rnd(99);for(var i=0;i<90;i++)dots.push({x:r(),y:r(),r:.5+r()*1.3,s:.4+r()*1.4,p:r()*TAU});
+  var fab=el('button','','۞');fab.id='fab';fab.onclick=gallery;document.body.appendChild(fab);
+  var g=el('div');g.id='gal';document.body.appendChild(g);
+  var id=window.YZ_DEFAULT||0;try{var s=localStorage.getItem('yz_theme'+(window.YZ_DEFAULT||0));if(s!==null)id=+s;}catch(e){}
+  T=theme(id);size();apply(id);addEventListener('resize',size);
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)raf=requestAnimationFrame(frame);
+}
+function fa(n){return String(n).replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.innerText=text;return e;}
+var HEART='<svg viewBox="0 0 24 24"><path d="M12 21S3 15 3 8.5A4.5 4.5 0 0 1 12 6a4.500 4.5 0 0 1 9 2.500C21 15 12 21 12 21z"/></svg>';
+window.renderQuran=function(groups,showTranslation,fontFamily,translationFont,tafsirFont,fontSize,transSize,tafsirSize){
+  var c=document.getElementById('quran-container');if(!c)return;c.innerHTML='';var last=null;
+  groups.forEach(function(g,i){
+    var box=el('div','group');
+    g.verses.forEach(function(v){
+      if(v.surahId!==last){last=v.surahId;var bn=el('div','banner');bn.appendChild(el('i'));bn.appendChild(document.createTextNode('سوره '+v.surahName));bn.appendChild(el('small','',fa(v.ayahCount)+' آیه • صفحه '+fa(v.pageId)));bn.appendChild(el('i'));box.appendChild(bn);}
+      var a=el('div','ayah',v.title);a.id='ayah-'+v.surahId+'-'+v.categoryId;a.style.fontFamily=fontFamily;a.style.fontSize=fontSize+'px';
+      a.ondblclick=function(){Android.playFromAyah(v.surahId,v.categoryId);};
+      var bd=el('span','badge');bd.appendChild(el('b','',fa(v.ayahNumber)));a.appendChild(bd);a.appendChild(el('span','spark'));
+      var eq=el('span','eq');for(var k=0;k<4;k++)eq.appendChild(el('s'));a.appendChild(eq);
+      if(showTranslation&&v.translation){var tr=el('div','translation',v.translation);tr.style.fontFamily=translationFont;tr.style.fontSize=transSize+'px';a.appendChild(tr);}
+      var ft=el('div','foot'),num=el('div','ayah-num','﴿'+fa(v.ayahNumber)+' از '+fa(v.ayahCount)+' '+v.surahName+' - صفحه '+fa(v.pageId)+'﴾');
+      num.style.fontFamily=translationFont;num.style.fontSize=(transSize-2)+'px';ft.appendChild(num);
+      var h=el('span','favorite-heart'+(v.favorite?' liked':''));h.innerHTML=HEART;h.id='heart-'+v.surahId+'-'+v.categoryId;
+      h.onclick=function(){Android.toggleFavorite(v.surahId,v.categoryId);};h.ondblclick=function(e){e.stopPropagation();};
+      ft.appendChild(h);a.appendChild(ft);box.appendChild(a);
+    });
+    if(g.tafsir){var tg=el('span','tafsir-toggle','تفسیر'),tc=el('div','tafsir-content',g.tafsir);tc.style.fontFamily=tafsirFont;tc.style.fontSize=tafsirSize+'px';
+      tg.onclick=function(){if(tc.style.display!=='block'){tc.style.display='block';Android.showTafsir(g.tafsir);}else tc.style.display='none';};box.appendChild(tg);box.appendChild(tc);}
+    if(i<groups.length-1)box.appendChild(el('div','group-separator'));
+    c.appendChild(box);
+  });
+};
+window.highlightAyah=function(s,k){document.querySelectorAll('.ayah.active').forEach(function(e){e.classList.remove('active');});var t=document.getElementById('ayah-'+s+'-'+k);if(t){t.classList.add('active');t.scrollIntoView({behavior:'smooth',block:'center'});}};
+window.setHeartState=function(s,k,f){var h=document.getElementById('heart-'+s+'-'+k);if(h)h.classList.toggle('liked',!!f);};
+boot();
+})();
+</script>
+</body>
+</html>
